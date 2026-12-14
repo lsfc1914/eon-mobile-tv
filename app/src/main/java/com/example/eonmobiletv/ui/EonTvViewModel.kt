@@ -9,6 +9,8 @@ import com.example.eonmobiletv.data.EonPreferencesRepository
 import com.example.eonmobiletv.data.EpgCacheStore
 import com.example.eonmobiletv.data.GzipStreamHelper
 import com.example.eonmobiletv.data.M3uParser
+import com.example.eonmobiletv.data.EonSecureStore
+import com.example.eonmobiletv.data.VivacomApiRepository
 import com.example.eonmobiletv.data.XmlTvParser
 import com.example.eonmobiletv.model.CatchupRequest
 import com.example.eonmobiletv.model.EpgProgramme
@@ -31,6 +33,8 @@ class EonTvViewModel(application: Application) : AndroidViewModel(application) {
 
     private val prefs = EonPreferencesRepository(application)
     private val epgCacheStore = EpgCacheStore(application)
+    private val secureStore = EonSecureStore(application)
+    private val eonApi = VivacomApiRepository()
 
     private val allChannels = MutableStateFlow<List<TvChannel>>(emptyList())
     private val epgByTvgId = MutableStateFlow<Map<String, List<EpgProgramme>>>(emptyMap())
@@ -125,8 +129,49 @@ class EonTvViewModel(application: Application) : AndroidViewModel(application) {
             if (!prefs.externalEpgUrlFlow.first().isNullOrBlank()) {
                 EpgRefreshWorker.scheduleEverySixHours(getApplication())
             }
+
+            val savedUsername = secureStore.username()
+            val savedPassword = secureStore.password()
+            if (!savedUsername.isNullOrBlank() && !savedPassword.isNullOrBlank()) {
+                loginVivacom(savedUsername, savedPassword)
+            }
         }
     }
+
+    fun loginVivacom(username: String, password: String) {
+        viewModelScope.launch {
+            isLoading.value = true
+            try {
+                val account = withContext(Dispatchers.IO) {
+                    eonApi.login(username, password)
+                }
+                secureStore.saveUser(username, password)
+                allChannels.value = account.channels
+                epgByTvgId.value = account.epg
+                epgCacheStore.writeCache(account.epg)
+                selectedCategory.value = "Всички"
+                onlyFavorites.value = false
+                activeChannelId.value = account.channels.firstOrNull()?.id
+                playTick.value += 1
+                alertText.value = "Vivacom: заредени ${account.channels.size} канала и ${account.epg.size} програмни списъци."
+            } catch (e: Exception) {
+                alertText.value = "Грешка при Vivacom вход: ${e.message ?: "неизвестна грешка"}"
+            } finally {
+                isLoading.value = false
+            }
+        }
+    }
+
+    fun logoutVivacom() {
+        secureStore.clear()
+        eonApi.clearSession()
+        activeChannelId.value = null
+        allChannels.value = M3uParser.parse(M3uParser.demoPlaylist())
+        epgByTvgId.value = emptyMap()
+        alertText.value = "Vivacom сесията беше изчистена."
+    }
+
+    fun savedVivacomUsername(): String = secureStore.username().orEmpty()
 
     fun reloadEpgFromCache() {
         viewModelScope.launch {
@@ -139,7 +184,12 @@ class EonTvViewModel(application: Application) : AndroidViewModel(application) {
 
     fun selectChannel(channel: TvChannel) {
         catchupRequest.value = null
-        activeChannelId.value = channel.id
+        val resolved = eonApi.buildStreamUrl(channel)
+        val updated = if (resolved != null) channel.copy(streamUrl = resolved) else channel
+        allChannels.value = allChannels.value.map {
+            if (it.id == updated.id) updated else it
+        }
+        activeChannelId.value = updated.id
         playTick.value += 1
     }
 

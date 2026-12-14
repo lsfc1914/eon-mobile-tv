@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -85,6 +86,7 @@ fun EonChannelListPane(
     onPickM3uFile: () -> Unit,
     onOpenEpgUrlDialog: () -> Unit,
     onPickEpgFile: () -> Unit,
+    onOpenVivacomLogin: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.padding(top = 8.dp)) {
@@ -177,6 +179,9 @@ fun EonChannelListPane(
             }
             IconButton(onClick = onPickEpgFile, modifier = Modifier.size(40.dp)) {
                 Icon(Icons.Default.UploadFile, contentDescription = "Локален EPG", tint = EonColors.TextMuted)
+            }
+            IconButton(onClick = onOpenVivacomLogin, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.Default.AccountCircle, contentDescription = "Vivacom вход", tint = EonColors.Accent)
             }
         }
 

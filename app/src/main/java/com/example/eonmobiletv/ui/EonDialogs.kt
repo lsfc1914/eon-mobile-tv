@@ -43,6 +43,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,6 +51,59 @@ import com.example.eonmobiletv.model.TvChannel
 import com.example.eonmobiletv.player.EonPlayerController
 import com.example.eonmobiletv.player.TrackOption
 import com.example.eonmobiletv.ui.theme.EonColors
+
+@Composable
+fun VivacomLoginDialog(
+    initialUsername: String = "",
+    onDismiss: () -> Unit,
+    onSubmit: (username: String, password: String) -> Unit,
+    onLogout: () -> Unit
+) {
+    var username by remember(initialUsername) { mutableStateOf(initialUsername) }
+    var password by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = EonColors.Card,
+        title = { Text("Вход във Vivacom / EON", color = EonColors.TextPrimary) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = username,
+                    onValueChange = { username = it },
+                    label = { Text("Vivacom ID потребител") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("vivacom-username-field")
+                )
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text("Парола") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth().testTag("vivacom-password-field")
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSubmit(username.trim(), password) },
+                enabled = username.isNotBlank() && password.isNotBlank(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = EonColors.Accent,
+                    contentColor = EonColors.OnAccent
+                )
+            ) {
+                Text("Вход", fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onLogout) {
+                Text("Изход", color = EonColors.DangerBubble)
+            }
+        }
+    )
+}
 
 @Composable
 fun EonUrlInputDialog(

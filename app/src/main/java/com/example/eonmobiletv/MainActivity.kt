@@ -49,6 +49,7 @@ import com.example.eonmobiletv.ui.EonSleepTimerDialog
 import com.example.eonmobiletv.ui.EonTracksDialog
 import com.example.eonmobiletv.ui.EonTvViewModel
 import com.example.eonmobiletv.ui.EonUrlInputDialog
+import com.example.eonmobiletv.ui.VivacomLoginDialog
 import com.example.eonmobiletv.ui.EonVideoStage
 import com.example.eonmobiletv.ui.theme.EonColors
 import com.example.eonmobiletv.ui.theme.EonTheme
@@ -138,6 +139,7 @@ private fun EonTvScreen(
     var showSleepTimerDialog by remember { mutableStateOf(false) }
     var showTracksDialog by remember { mutableStateOf(false) }
     var showNumberPadDialog by remember { mutableStateOf(false) }
+    var showVivacomLoginDialog by remember { mutableStateOf(false) }
     var tracksRefresh by remember { mutableStateOf(0) }
 
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -282,6 +284,21 @@ private fun EonTvScreen(
             onSubmit = { url ->
                 showEpgUrlDialog = false
                 viewModel.loadEpgFromUrl(url)
+            }
+        )
+    }
+
+    if (showVivacomLoginDialog) {
+        VivacomLoginDialog(
+            initialUsername = viewModel.savedVivacomUsername(),
+            onDismiss = { showVivacomLoginDialog = false },
+            onSubmit = { username, password ->
+                showVivacomLoginDialog = false
+                viewModel.loginVivacom(username, password)
+            },
+            onLogout = {
+                showVivacomLoginDialog = false
+                viewModel.logoutVivacom()
             }
         )
     }
@@ -483,6 +500,7 @@ private fun EonTvScreen(
                 onPickM3uFile = { m3uFilePicker.launch(arrayOf("*/*")) },
                 onOpenEpgUrlDialog = { showEpgUrlDialog = true },
                 onPickEpgFile = openEpgFile,
+                onOpenVivacomLogin = { showVivacomLoginDialog = true },
                 modifier = Modifier.weight(0.42f).fillMaxHeight()
             )
         }
@@ -543,6 +561,7 @@ private fun EonTvScreen(
                 onPickM3uFile = { m3uFilePicker.launch(arrayOf("*/*")) },
                 onOpenEpgUrlDialog = { showEpgUrlDialog = true },
                 onPickEpgFile = openEpgFile,
+                onOpenVivacomLogin = { showVivacomLoginDialog = true },
                 modifier = Modifier.weight(1f).fillMaxWidth()
             )
         }
