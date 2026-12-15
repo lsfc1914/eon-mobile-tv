@@ -193,19 +193,32 @@ class VivacomApiRepository {
                 throw IllegalArgumentException(if (authError.isNotBlank()) "Vivacom отхвърли входа: $authError" else "Vivacom входът не завърши")
             }
 
-            if (next.contains("login.vivacom.bg")) {
-                val sessionKey = queryParam(next, "sessionDataKey")
-                if (sessionKey.isBlank()) throw IllegalStateException("Vivacom: липсва sessionDataKey")
+            val loginUrl = when {
+                next.isNotBlank() && isVivacomLoginUrl(next) -> next
+                isVivacomLoginUrl(url) -> url
+                else -> null
+            }
+            if (loginUrl != null) {
+                val sessionKey = queryParam(loginUrl, "sessionDataKey")
+                    .ifBlank { sessionDataKeyFromBody(result.body) }
+                if (sessionKey.isBlank()) {
+                    if (next.isNotBlank() && next != url) {
+                        url = next
+                        continue
+                    }
+                    throw IllegalStateException("Vivacom: липсва sessionDataKey")
+                }
                 val form = "usernameUserInput=${encode(username)}&username=${encode(username)}&password=${encode(password)}&sessionDataKey=${encode(sessionKey)}"
                 val loginResult = request("$LOGIN_HOST/commonauth", "POST", form, mapOf(
                     "User-Agent" to browserUa,
                     "Content-Type" to "application/x-www-form-urlencoded",
                     "Origin" to LOGIN_HOST,
-                    "Referer" to next
+                    "Referer" to loginUrl
                 ))
                 if (!loginResult.location.isNotBlank()) throw IllegalArgumentException("Невалидно потребителско име или парола")
                 url = resolveLocation("$LOGIN_HOST/commonauth", loginResult.location)
             } else {
+                if (next.isEmpty()) throw IllegalStateException("Vivacom: липсва redirect към вход")
                 url = next
             }
         }
@@ -409,11 +422,31 @@ class VivacomApiRepository {
         return URL(URL(current), location).toString()
     }
 
+    private fun isVivacomLoginUrl(url: String): Boolean =
+        URL(url).host.equals("login.vivacom.bg", ignoreCase = true)
+
+    private fun sessionDataKeyFromBody(body: String): String {
+        val inputTags = Regex("""(?is)<input\b[^>]*>""")
+        for (tagMatch in inputTags.findAll(body)) {
+            val tag = tagMatch.value
+            if (!htmlAttribute(tag, "name").equals("sessionDataKey", ignoreCase = true)) continue
+            return htmlAttribute(tag, "value").orEmpty()
+        }
+        return ""
+    }
+
+    private fun htmlAttribute(tag: String, name: String): String? {
+        val attribute = Regex(
+            """(?is)(?:^|\s)${Regex.escape(name)}\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))"""
+        ).find(tag) ?: return null
+        return (1..3).firstNotNullOfOrNull { attribute.groups[it]?.value }
+    }
+
     private fun queryParam(url: String, name: String): String {
         val query = URL(url).query ?: return ""
         return query.split("&").firstNotNullOfOrNull { part ->
             val pair = part.split("=", limit = 2)
-            if (pair.size == 2 && pair[0] == name) pair[1]
+            if (pair.size == 2 && decode(pair[0]).equals(name, ignoreCase = true)) pair[1]
             else null
         }.orEmpty().let(::decode)
     }
